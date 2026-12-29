@@ -1,0 +1,77 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block extrahead %}
+  {{ block.super }}
+  <script src="{% static 'core/htmx.min.js' %}"></script>
+  <link rel="stylesheet" href="{% static 'core/admin_snap.css' %}">
+{% endblock %}
+
+{% block content %}
+  <div id="snap-live"
+       hx-get="{% url 'admin:snap_monitor_status' %}"
+       hx-trigger="every 2s"
+       hx-swap="innerHTML">
+    {% include "admin/includes/snap_live.html" %}
+  </div>
+
+  <div class="snap-quicklaunch module">
+    <h2>Launch New Import</h2>
+    <form method="post" action="{% url 'admin:snap_monitor_import' %}" class="snap-form">
+      {% csrf_token %}
+      <label>Engine
+        <select name="engine">
+          {% for e in snap_engines %}
+            <option value="{{ e.slug }}">{{ e.name }} ({{ e.slug }})</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Preset
+        <select name="preset">
+          {% for key, preset in snap_presets %}
+            <option value="{{ key }}">{{ preset.label }} (~{{ preset.approx_size_gb }} GB)</option>
+          {% endfor %}
+          <option value="">— Custom URL —</option>
+        </select>
+      </label>
+      <label class="snap-grow">Custom Geofabrik / planet URL
+        <input type="text" name="custom_url" placeholder="https://download.geofabrik.de/…-latest.osm.pbf">
+      </label>
+      <label class="snap-inline">
+        <input type="checkbox" name="delete_pbf" checked> Delete PBF after import (protects disk)
+      </label>
+      <button type="submit" class="snap-btn">Queue Import</button>
+    </form>
+  </div>
+
+  <div id="content-main">
+    {% for app in app_list %}
+      <div class="app-{{ app.app_label }} module">
+        <table>
+          <caption>
+            <a href="#" class="section" title="Models in the {{ app.name }} application">{{ app.name }}</a>
+          </caption>
+          {% for model in app.models %}
+            <tr class="model-{{ model.object_name|lower }}">
+              {% if model.admin_url %}
+                <th scope="row"><a href="{{ model.admin_url }}">{{ model.name }}</a></th>
+              {% else %}
+                <th scope="row">{{ model.name }}</th>
+              {% endif %}
+              <td class="x75">
+                {% if model.add_url %}
+                  <a href="{{ model.add_url }}" class="addlink">Add</a>
+                {% else %}
+                  &nbsp;
+                {% endif %}
+              </td>
+              {% if model.admin_url and not model.view_only %}
+                <td><a href="{{ model.admin_url }}" class="changelink">Change</a></td>
+              {% endif %}
+            </tr>
+          {% endfor %}
+        </table>
+      </div>
+    {% endfor %}
+  </div>
+{% endblock %}

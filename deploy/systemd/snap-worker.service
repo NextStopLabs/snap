@@ -1,0 +1,19 @@
+[Unit]
+Description=Snap Platform background import worker (PBF download + graph import)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/snap-platform
+Environment=DJANGO_SETTINGS_MODULE=snap_platform.settings
+ExecStart=/root/snap-platform/venv/bin/python /root/snap-platform/worker/snap_worker.py
+Restart=always
+RestartSec=5
+# Long-running imports: no aggressive timeouts here
+TimeoutStartSec=infinity
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

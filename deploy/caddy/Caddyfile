@@ -1,0 +1,31 @@
+# Caddy alternative: automatic HTTPS for snap.nextstoplabs.org
+#
+# 1) Install caddy: sudo apt install caddy   (or the caddyfile convention below)
+# 2) Replace /etc/caddy/Caddyfile with this file and run:
+#       sudo systemctl reload caddy
+#
+# Caddy provisions and renews the TLS certificate automatically.
+
+snap.nextstoplabs.org {
+    # Allow large GPX/JSON trace uploads
+    request_body {
+        max_size 50MB
+    }
+
+    # Django static files (admin CSS/JS, dashboard CSS) served by Caddy
+    handle_path /static/* {
+        root * /root/snap-platform/staticfiles
+        file_server
+    }
+
+    reverse_proxy 127.0.0.1:8000 {
+        transport http {
+            response_header_timeout 300s
+        }
+    }
+
+    header {
+        X-Forwarded-Proto {scheme}
+        Strict-Transport-Security "max-age=31536000"
+    }
+}

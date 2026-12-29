@@ -1,0 +1,22 @@
+[Unit]
+Description=Snap Platform (Django + Gunicorn API gateway and admin)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/snap-platform
+Environment=DJANGO_SETTINGS_MODULE=snap_platform.settings
+ExecStart=/root/snap-platform/venv/bin/gunicorn snap_platform.wsgi:application \
+    --bind 127.0.0.1:8000 \
+    --workers 2 \
+    --threads 4 \
+    --timeout 120 \
+    --access-logfile /root/snap-platform/logs/gunicorn-access.log \
+    --error-logfile /root/snap-platform/logs/gunicorn-error.log
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

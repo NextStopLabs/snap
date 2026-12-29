@@ -1,0 +1,19 @@
+[Unit]
+Description=GraphHopper 11.1 (road/bus routing engine)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/GraphHopper
+# Server heap: 6g (import jobs use 14g separately via snap-platform worker).
+# Graph cache lives in graph-cache-global using MMAP_STORE (set in config.yml).
+ExecStart=/usr/bin/java -Xms1g -Xmx6g -jar /root/GraphHopper/graphhopper-web-11.1.jar server /root/GraphHopper/config.yml
+# App port 8991, Dropwizard admin port 8992 (set inside config.yml)
+Restart=on-failure
+RestartSec=5
+SuccessExitStatus=143
+
+[Install]
+WantedBy=multi-user.target

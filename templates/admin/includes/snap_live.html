@@ -1,0 +1,104 @@
+{% load static %}
+<div class="snap-dashboard-header">
+  <span>Live status — refreshed {{ ts }} (auto every 2s)</span>
+</div>
+
+<div class="snap-cards">
+  {% for card in status_cards %}
+    <div class="snap-card snap-card-{{ card.service_state }}">
+      <div class="snap-card-title">
+        {{ card.name }}
+        <span class="snap-pill snap-pill-{{ card.service_state }}">{{ card.service_state }}</span>
+      </div>
+      <table class="snap-card-table">
+        <tr><th>Service</th><td>{{ card.service }}</td></tr>
+        <tr><th>Uptime</th><td>{{ card.uptime }}</td></tr>
+        <tr>
+          <th>Health</th>
+          <td>
+            {% if card.health == 'healthy' %}
+              <span class="snap-ok">● healthy</span>
+            {% else %}
+              <span class="snap-bad">● {{ card.health }}</span>
+            {% endif %}
+            {% if card.health_latency_ms %} ({{ card.health_latency_ms }} ms){% endif %}
+          </td>
+        </tr>
+        <tr><th>Ports</th><td>app {{ card.app_port }} / admin {{ card.admin_port }}</td></tr>
+        <tr><th>RAM</th><td>{{ card.ram_mb }} MB (server heap {{ card.heap_server }})</td></tr>
+        <tr><th>Import heap</th><td>{{ card.heap_import }}</td></tr>
+      </table>
+    </div>
+  {% empty %}
+    <div class="snap-card">No routing engines configured — run <code>python manage.py seed_engines</code>.</div>
+  {% endfor %}
+
+  <div class="snap-card snap-card-disk">
+    <div class="snap-card-title">Host disk ({{ disk.path }})</div>
+    <table class="snap-card-table">
+      <tr><th>Used</th><td>{{ disk.used_percent }}%</td></tr>
+      <tr><th>Free</th><td>{{ disk.free_gb }} GB / {{ disk.total_gb }} GB</td></tr>
+    </table>
+    <div class="snap-progress snap-progress-disk">
+      <div class="snap-progress-fill {% if disk.used_percent > 80 %}snap-danger{% endif %}" style="width: {{ disk.used_percent }}%;"></div>
+    </div>
+  </div>
+</div>
+
+<h2>Active Import Jobs</h2>
+{% for job in active_jobs %}
+  <div class="snap-job snap-job-{{ job.status|lower }}">
+    <div class="snap-job-head">
+      <strong>#{{ job.id }}</strong> {{ job.engine_name }} —
+      <span class="snap-pill">{{ job.status }}</span>
+      — {{ job.current_stage }}
+      {% if job.cancel_requested %}<span class="snap-bad">(cancellation requested)</span>{% endif %}
+    </div>
+    <div class="snap-progress">
+      <div class="snap-progress-fill" style="width: {{ job.progress_percent }}%;"></div>
+    </div>
+    <div class="snap-job-meta">{{ job.progress_percent }}% · {{ job.pbf_source_url }}</div>
+    {% if job.log_file_path %}
+      <pre class="snap-log"
+           hx-get="{% url 'admin:snap_monitor_log' job.id %}"
+           hx-trigger="every 2s"
+           hx-swap="innerHTML">loading log…</pre>
+    {% endif %}
+    <form method="post" action="{% url 'admin:snap_monitor_cancel' %}" class="snap-form">
+      {% csrf_token %}
+      <input type="hidden" name="job_id" value="{{ job.id }}">
+      <button type="submit" class="snap-btn-danger">Cancel Import</button>
+    </form>
+  </div>
+{% empty %}
+  <p>No active import jobs.</p>
+{% endfor %}
+
+{% if pending_jobs %}
+  <h3>Queued</h3>
+  <ul>
+    {% for job in pending_jobs %}
+      <li>#{{ job.id }} {{ job.engine_name }} — {{ job.pbf_source_url }}</li>
+    {% endfor %}
+  </ul>
+{% endif %}
+
+{% if recent_jobs %}
+  <h3>Recent Finished Jobs</h3>
+  <table class="snap-recent">
+    <tr><th>#</th><th>Engine</th><th>Status</th><th>Finished</th><th>Error</th></tr>
+    {% for job in recent_jobs %}
+      <tr>
+        <td>{{ job.id }}</td>
+        <td>{{ job.engine_name }}</td>
+        <td>
+          {% if job.status == 'COMPLETED' %}<span class="snap-ok">{{ job.status }}</span>
+          {% elif job.status == 'FAILED' %}<span class="snap-bad">{{ job.status }}</span>
+          {% else %}{{ job.status }}{% endif %}
+        </td>
+        <td>{{ job.finished_at|default:"-" }}</td>
+        <td>{{ job.error_message|truncatechars:80|default:"-" }}</td>
+      </tr>
+    {% endfor %}
+  </table>
+{% endif %}
