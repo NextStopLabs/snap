@@ -462,6 +462,9 @@ def _swap_and_restart(job, engine):
 def run_import_job(job_id: int):
     job = ImportJob.objects.select_related("engine").get(pk=job_id)
     engine = job.engine
+    # Set the log path FIRST so even pre-flight failures are captured on disk.
+    job.log_file_path = os.path.join(engine.log_dir, f"import_{job.id}.log")
+    _update(job, log_file_path=job.log_file_path)
     _log(job, f"Import job #{job.id} starting for {job.pbf_source_url}")
     try:
         if not engine.is_active:
@@ -470,9 +473,6 @@ def run_import_job(job_id: int):
             raise ImportFailure(f"Jar not found: {engine.jar_path}")
         if not os.path.exists(engine.config_path):
             raise ImportFailure(f"Config not found: {engine.config_path}")
-
-        job.log_file_path = os.path.join(engine.log_dir, f"import_{job.id}.log")
-        _update(job, log_file_path=job.log_file_path)
 
         try:
             _download(job, engine)
