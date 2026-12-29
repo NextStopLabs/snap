@@ -17,19 +17,41 @@ live HTMX operations dashboard, and a dedicated DB-backed import worker
 ```
 snap-platform/
 ├── manage.py
-├── setup.sh                     # venv + migrations + seed + instructions
+├── setup.sh                     # venv + deps + engine provisioning + seed
 ├── requirements.txt
 ├── snap_platform/               # settings / urls / wsgi / asgi
 ├── core/                        # models, admin dashboard, systemd+health helpers
 │   ├── models.py                # RoutingEngine, ModeRouteMapping, ImportJob, ApiKey
 │   ├── services/runner.py       # download → import → atomic cache swap → restart
 │   ├── services/progress.py     # java stdout → stage/progress parsing
-│   └── management/commands/seed_engines.py
-├── api/                         # Django Ninja: /api/snap/{mode}, /api/modes, /api/health
+│   └── management/commands/
+│       ├── install_engines.py   # provisions jar + config into engines/
+│       └── seed_engines.py
+├── engines/                     # EVERYTHING engine-related lives here (gitignored)
+│   ├── orr/                     #   railway_routing-1.1.jar, config.yml,
+│   │   │                        #   graph-cache-global, staging/, logs/
+│   │   ├── src/                 #   (only if built from source)
+│   │   └── custom_models/       #   custom model JSONs (migrated/added)
+│   └── graphhopper/             #   graphhopper-web-11.1.jar, config.yml, …
+├── api/                         # Django Ninja: /api/, /api/snap/{mode}, /api/modes, /api/health
 ├── worker/snap_worker.py        # background import worker (systemd)
 ├── templates/admin/             # live dashboard (cards, progress bars, log tail)
-└── deploy/                      # systemd units, nginx + caddy configs
+└── deploy/                      # systemd units, engine config templates,
+                                 # nginx + caddy configs, Traefik notes
 ```
+
+The platform is **self-contained**: engine jars, configs, custom models,
+graph caches, staging PBFs and import logs all live inside the project
+directory. It provisions its own engines with `manage.py install_engines`
+instead of hooking into pre-existing installs (legacy directories are only
+used as a convenience source for jars/configs when they exist).
+
+**Engine provisioning sources** (first match wins per engine):
+1. already present in `engines/<slug>/`
+2. copy from `/root/OpenRailRouting` / `/root/GraphHopper` (unless `--no-legacy`)
+3. GraphHopper: download the official 11.1 release jar from GitHub
+4. ORR: build from source (`git clone` + `mvn package` — ORR publishes no jar
+   assets), or pass `--orr-jar /path/to/railway_routing-1.1.jar`
 
 ## Public API
 
@@ -124,23 +146,35 @@ Add `?debug=true` to include `raw_engine_response`.
 # 1. Copy the project to the server
 rsync -a snap-platform/ root@server:/root/snap-platform/
 
-# 2. Run setup
+# 2. Run setup (venv, deps, migrate, collectstatic, engine provisioning, seed)
 cd /root/snap-platform && ./setup.sh
 
-# 3. Create superuser
-/root/snap-platform/venv/bin/python manage.py createsuperuser
+# 3. Java + build tools (engines are Java; ORR is built from source)
+apt install -y openjdk-21-jre-headless git maven
+./venv/bin/python manage.py install_engines     # or: ./setup.sh (re-run)
+./venv/bin/python manage.py seed_engines
 
-# 4. Install systemd units (see setup.sh output)
+# 4. Create superuser
+./venv/bin/python manage.py createsuperuser
+
+# 5. Install systemd units (see setup.sh output)
 cp deploy/systemd/*.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now orr graphhopper snap-worker snap-platform
 
-# 5. Reverse proxy + HTTPS
+# 6. Queue the FIRST graph import from the admin — the engines have no graph
+#    until you import one (admin → Launch New Import → England preset).
+
+# 7. Reverse proxy + HTTPS (pick one):
 cp deploy/nginx/snap-nextstoplabs.conf /etc/nginx/sites-available/
 ln -sf /etc/nginx/sites-available/snap-nextstoplabs.conf /etc/nginx/sites-enabled/
 nginx -t && systemctl reload nginx
 certbot --nginx -d snap.nextstoplabs.org     # or use deploy/caddy/Caddyfile
 ```
+
+Note: the engine configs (written from `deploy/engine_templates/`) bind
+0.0.0.0 so Docker reverse proxies (Traefik via `host.docker.internal`) can
+reach ports 8989/8991 — close those ports in the edge firewall.
 
 ## Local development
 

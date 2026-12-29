@@ -179,3 +179,8 @@ cython_debug/
 #  refer to https://docs.cursor.com/context/ignore-files
 .cursorignore
 .cursorindexingignore
+
+# Engine binaries, graph caches, staging PBFs and source checkouts (large)
+engines/**
+!engines/.gitkeep
+

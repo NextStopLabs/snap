@@ -1,20 +1,18 @@
 [Unit]
-Description=OpenRailRouting (rail network routing engine)
+Description=OpenRailRouting (rail network routing engine, managed by snap-platform)
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
 User=root
-WorkingDirectory=/root/OpenRailRouting
+WorkingDirectory=/root/snap-platform/engines/orr
 # Server heap: 6g (import jobs use 14g separately via snap-platform worker)
-ExecStart=/usr/bin/java -Xms1g -Xmx6g -jar /root/OpenRailRouting/target/railway_routing-1.1.jar server /root/OpenRailRouting/config.yml
-# App port 8989, Dropwizard admin port 8990 (set inside config.yml)
+ExecStart=/usr/bin/java -Xms1g -Xmx6g -jar /root/snap-platform/engines/orr/railway_routing-1.1.jar server /root/snap-platform/engines/orr/config.yml
+# App port 8989, Dropwizard admin port 8990 (set in engines/orr/config.yml)
 Restart=on-failure
 RestartSec=5
 SuccessExitStatus=143
-# Allow the snap-platform worker to stop/start this unit via systemctl
-# (running as root, so no extra policy needed)
 
 [Install]
 WantedBy=multi-user.target

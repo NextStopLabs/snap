@@ -30,7 +30,7 @@
       </table>
     </div>
   {% empty %}
-    <div class="snap-card">No routing engines configured — run <code>python manage.py seed_engines</code>.</div>
+    <div class="snap-card">No routing engines configured — run <code>manage.py install_engines</code> then <code>manage.py seed_engines</code>.</div>
   {% endfor %}
 
   <div class="snap-card snap-card-disk">

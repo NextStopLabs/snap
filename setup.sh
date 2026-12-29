@@ -56,6 +56,13 @@ echo "==> Running migrations"
 echo "==> Collecting static files"
 "$PY" manage.py collectstatic --noinput >/dev/null
 
+echo "==> Provisioning engines into engines/ (jar + config)"
+if ! "$PY" manage.py install_engines; then
+    echo "WARNING: engine provisioning incomplete — see message above." >&2
+    echo "         ORR needs maven (apt install -y git maven) or --orr-jar; GraphHopper" >&2
+    echo "         jar is downloaded from GitHub releases automatically." >&2
+fi
+
 echo "==> Seeding engines and mode mappings"
 "$PY" manage.py seed_engines
 
@@ -103,7 +110,11 @@ Next steps (run these manually as root):
 1. Create the Django superuser:
        $SCRIPT_DIR/$VENV_DIR/bin/python manage.py createsuperuser
 
-2. Install systemd units — either re-run with the flag:
+2. Java + build tools for the engines (ORR is built from source):
+       apt install -y openjdk-21-jre-headless git maven
+       $SCRIPT_DIR/$VENV_DIR/bin/python manage.py install_engines
+
+3. Install systemd units — either re-run with the flag:
        ./setup.sh --install-services
    or copy them manually:
        cp deploy/systemd/*.service /etc/systemd/system/
@@ -122,8 +133,7 @@ Next steps (run these manually as root):
        cp deploy/caddy/Caddyfile /etc/caddy/Caddyfile
        systemctl reload caddy      # HTTPS is automatic
 
-4. Verify:
-       curl http://127.0.0.1:8000/api/
+4. Verify:       curl http://127.0.0.1:8000/api/
        curl http://127.0.0.1:8000/api/health
        open https://snap.nextstoplabs.org/admin/      # operations dashboard
        open https://snap.nextstoplabs.org/api/docs    # OpenAPI docs

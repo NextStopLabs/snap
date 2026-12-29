@@ -1,37 +1,41 @@
-"""Seed RoutingEngine + ModeRouteMapping rows for the production server.
+"""Seed RoutingEngine + ModeRouteMapping rows pointing at the internal
+engines/ layout (everything lives inside the project directory).
 
 Idempotent: safe to run repeatedly; existing rows are updated.
+Run `manage.py install_engines` first to provision the binaries/configs.
 """
+import os
+
+from django.conf import settings
 from django.core.management.base import BaseCommand
 
 from core.models import ModeRouteMapping, RoutingEngine
 
+ENGINES_ROOT = os.path.join(str(settings.BASE_DIR), "engines")
+
 ORR = {
     "name": "ORR",
     "slug": "orr",
-    "jar_path": "/root/OpenRailRouting/target/railway_routing-1.1.jar",
-    "config_path": "/root/OpenRailRouting/config.yml",
-    "working_dir": "/root/OpenRailRouting",
-    "graph_cache_dir": "/root/OpenRailRouting/graph-cache-global",
+    "jar_path": os.path.join(ENGINES_ROOT, "orr", "railway_routing-1.1.jar"),
+    "config_path": os.path.join(ENGINES_ROOT, "orr", "config.yml"),
+    "working_dir": os.path.join(ENGINES_ROOT, "orr"),
+    "graph_cache_dir": os.path.join(ENGINES_ROOT, "orr", "graph-cache-global"),
     "app_port": 8989,
     "admin_port": 8990,
     "java_heap_import": "14g",
     "java_heap_server": "6g",
     "systemd_service_name": "orr.service",
-    "supported_profiles": (
-        "rail,tgv_all,non_tgv,tramtrain,all_tracks,gauge_1435,"
-        "preferred_direction,15kv-ac_750v-dc"
-    ),
+    "supported_profiles": "rail,tgv_all,non_tgv,tramtrain,all_tracks,gauge_1435",
     "is_active": True,
 }
 
 GRAPHHOPPER = {
     "name": "GraphHopper",
     "slug": "graphhopper",
-    "jar_path": "/root/GraphHopper/graphhopper-web-11.1.jar",
-    "config_path": "/root/GraphHopper/config.yml",
-    "working_dir": "/root/GraphHopper",
-    "graph_cache_dir": "/root/GraphHopper/graph-cache-global",
+    "jar_path": os.path.join(ENGINES_ROOT, "graphhopper", "graphhopper-web-11.1.jar"),
+    "config_path": os.path.join(ENGINES_ROOT, "graphhopper", "config.yml"),
+    "working_dir": os.path.join(ENGINES_ROOT, "graphhopper"),
+    "graph_cache_dir": os.path.join(ENGINES_ROOT, "graphhopper", "graph-cache-global"),
     "app_port": 8991,
     "admin_port": 8992,
     "java_heap_import": "14g",

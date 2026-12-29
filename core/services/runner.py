@@ -243,6 +243,11 @@ def write_import_config(engine, pbf_path, job) -> str:
     """Create a per-job config copy pointing at the staging PBF and the
     temporary `graph-cache-new` cache directory."""
     temp_config_path = os.path.join(engine.working_dir, f"config-import-{job.id}.yml")
+    if not os.path.exists(engine.config_path):
+        raise ImportFailure(
+            f"Config not found: {engine.config_path} "
+            "(run manage.py install_engines to provision engines)."
+        )
     with open(engine.config_path, "r", encoding="utf-8") as fh:
         raw = fh.read()
 
@@ -257,16 +262,30 @@ def write_import_config(engine, pbf_path, job) -> str:
     new_cache = engine.new_cache_dir()
 
     if data is not None:
-        # graph cache location: nested `graph.location` beats flat `graph.location`
-        applied_loc = _set_yaml_value(data, "graph.location", new_cache)
+        # Graph cache location: engines nest it under a top-level
+        # `graphhopper:` section (graphhopper.graph.location); older configs
+        # may use flat `graph.location`.
+        applied_loc = False
+        for key in ("graphhopper.graph.location", "graph.location"):
+            if _set_yaml_value(data, key, new_cache):
+                applied_loc = True
+                break
         if not applied_loc:
-            data["graph.location"] = new_cache
-        # datareader input: nested `datareader.file`, or GH11 `import.osm.path`
-        applied_reader = _set_yaml_value(data, "datareader.file", pbf_path)
+            data.setdefault("graphhopper", {})["graph.location"] = new_cache
+        # datareader input: `graphhopper.datareader.file` (current engines),
+        # or GH11 `graphhopper.import.osm.path`, or flat fallbacks.
+        applied_reader = False
+        for key in (
+            "graphhopper.datareader.file",
+            "graphhopper.import.osm.path",
+            "datareader.file",
+            "import.osm.path",
+        ):
+            if _set_yaml_value(data, key, pbf_path):
+                applied_reader = True
+                break
         if not applied_reader:
-            applied_reader = _set_yaml_value(data, "import.osm.path", pbf_path)
-        if not applied_reader:
-            data["datareader.file"] = pbf_path
+            data.setdefault("graphhopper", {})["datareader.file"] = pbf_path
         with open(temp_config_path, "w", encoding="utf-8") as fh:
             yaml.safe_dump(data, fh, sort_keys=False, default_flow_style=False)
     else:
