@@ -71,10 +71,17 @@ if [ "${1:-}" = "--install-services" ]; then
     else
         echo "==> Installing systemd units"
         for unit in orr graphhopper snap-platform snap-worker; do
-            sed "s|/root/snap-platform|$SCRIPT_DIR|g; s|/root/snap-platform/venv|$SCRIPT_DIR/$VENV_DIR|g" \
+            # NOTE: the venv-specific rule must run FIRST — after the generic
+            # /root/snap-platform rewrite, the venv path no longer matches.
+            sed "s|/root/snap-platform/venv|$SCRIPT_DIR/$VENV_DIR|g; s|/root/snap-platform|$SCRIPT_DIR|g" \
                 deploy/systemd/$unit.service > /etc/systemd/system/$unit.service
             echo "    installed /etc/systemd/system/$unit.service"
         done
+        if [ ! -x "$SCRIPT_DIR/$VENV_DIR/bin/gunicorn" ]; then
+            echo "WARNING: $SCRIPT_DIR/$VENV_DIR/bin/gunicorn not found!"
+            echo "         snap-platform.service will fail (203/EXEC)."
+            echo "         Re-run './setup.sh' to install dependencies first."
+        fi
         systemctl daemon-reload
         systemctl enable orr.service graphhopper.service snap-worker.service snap-platform.service
         echo "    units enabled. Start them with:"
