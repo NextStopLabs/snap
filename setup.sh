@@ -111,6 +111,8 @@ Next steps (run these manually as root):
        systemctl enable --now orr graphhopper snap-worker snap-platform
 
 3. Reverse proxy + HTTPS (pick one):
+   Traefik (Docker):
+       see deploy/traefik/README.md — router points at host.docker.internal:8000
    Nginx:
        cp deploy/nginx/snap-nextstoplabs.conf /etc/nginx/sites-available/
        ln -sf /etc/nginx/sites-available/snap-nextstoplabs.conf /etc/nginx/sites-enabled/

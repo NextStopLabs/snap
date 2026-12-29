@@ -8,8 +8,11 @@ Type=simple
 User=root
 WorkingDirectory=/root/snap-platform
 Environment=DJANGO_SETTINGS_MODULE=snap_platform.settings
+EnvironmentFile=-/root/snap-platform/.env
+# Bind 0.0.0.0 so Docker-based reverse proxies (Traefik via
+# host.docker.internal) can reach Gunicorn. Firewall port 8000 externally.
 ExecStart=/root/snap-platform/venv/bin/gunicorn snap_platform.wsgi:application \
-    --bind 127.0.0.1:8000 \
+    --bind 0.0.0.0:8000 \
     --workers 2 \
     --threads 4 \
     --timeout 120 \

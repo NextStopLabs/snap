@@ -109,6 +109,22 @@ STORAGES = {
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # ---------------------------------------------------------------------------
+# Reverse proxy integration (Traefik / Nginx / Caddy)
+# ---------------------------------------------------------------------------
+# Trust X-Forwarded-Proto from the proxy so request.is_secure() is correct
+# (required for CSRF scheme checks on the admin login over HTTPS).
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# Admin login forms must post to an explicitly trusted origin over HTTPS.
+CSRF_TRUSTED_ORIGINS = [
+    o.strip()
+    for o in os.environ.get(
+        "SNAP_CSRF_TRUSTED_ORIGINS", "https://snap.nextstoplabs.org"
+    ).split(",")
+    if o.strip()
+]
+
+# ---------------------------------------------------------------------------
 # snap-platform specific settings
 # ---------------------------------------------------------------------------
 SNAP_UPSTREAM_TIMEOUT = int(os.environ.get("SNAP_UPSTREAM_TIMEOUT", "120"))
