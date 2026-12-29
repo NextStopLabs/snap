@@ -2,11 +2,14 @@
 #
 # snap-platform setup script (Ubuntu 24.04, run as root on the target server)
 #
-#   1. Creates a Python venv and installs dependencies
-#   2. Runs migrations (SQLite, WAL mode)
-#   3. Collects static files for the admin dashboard
-#   4. Seeds RoutingEngine + ModeRouteMapping records
-#   5. Prints instructions for creating a superuser + installing systemd units
+#   1. Detects (or creates) the Python virtualenv
+#      - uses ./.venv if it already exists, otherwise creates ./venv
+#      - override with: VENV_DIR=/some/path ./setup.sh
+#   2. Installs dependencies
+#   3. Runs migrations (SQLite, WAL mode)
+#   4. Collects static files for the admin dashboard
+#   5. Seeds RoutingEngine + ModeRouteMapping records
+#   6. --install-services  installs + enables the systemd units
 #
 set -euo pipefail
 
@@ -23,42 +26,80 @@ if ! command -v "$PYTHON_BIN" >/dev/null 2>&1; then
     exit 1
 fi
 
-echo "==> Creating virtual environment (venv/)"
-if [ ! -d venv ]; then
-    "$PYTHON_BIN" -m venv venv
+# ---------------------------------------------------------------------------
+# virtualenv: reuse .venv or venv if usable, otherwise create venv/
+# ---------------------------------------------------------------------------
+if [ -x ".venv/bin/pip" ]; then
+    VENV_DIR=".venv"
+    echo "==> Using existing virtual environment (.venv)"
+elif [ -x "venv/bin/pip" ]; then
+    VENV_DIR="venv"
+    echo "==> Using existing virtual environment (venv)"
+else
+    VENV_DIR="venv"
+    echo "==> Creating virtual environment (venv/)"
+    "$PYTHON_BIN" -m venv "$VENV_DIR"
 fi
+PIP="$SCRIPT_DIR/$VENV_DIR/bin/pip"
+PY="$SCRIPT_DIR/$VENV_DIR/bin/python"
 
 echo "==> Installing dependencies"
-./venv/bin/pip install --upgrade pip wheel >/dev/null
-./venv/bin/pip install -r requirements.txt
+"$PIP" install --upgrade pip wheel >/dev/null
+"$PIP" install -r requirements.txt
 
 echo "==> Preparing directories"
 mkdir -p logs
 
 echo "==> Running migrations"
-./venv/bin/python manage.py migrate --noinput
+"$PY" manage.py migrate --noinput
 
 echo "==> Collecting static files"
-./venv/bin/python manage.py collectstatic --noinput >/dev/null
+"$PY" manage.py collectstatic --noinput >/dev/null
 
 echo "==> Seeding engines and mode mappings"
-./venv/bin/python manage.py seed_engines
+"$PY" manage.py seed_engines
 
-cat <<'EOF'
+# ---------------------------------------------------------------------------
+# Optional: install systemd units (--install-services)
+# ---------------------------------------------------------------------------
+if [ "${1:-}" = "--install-services" ]; then
+    if ! command -v systemctl >/dev/null 2>&1; then
+        echo "WARNING: systemctl not available (not a systemd host) — skipping service install."
+    elif [ "$(id -u)" -ne 0 ]; then
+        echo "WARNING: not running as root — systemd install skipped."
+        echo "         Re-run as root:  sudo $0 --install-services"
+    else
+        echo "==> Installing systemd units"
+        for unit in orr graphhopper snap-platform snap-worker; do
+            sed "s|/root/snap-platform|$SCRIPT_DIR|g; s|/root/snap-platform/venv|$SCRIPT_DIR/$VENV_DIR|g" \
+                deploy/systemd/$unit.service > /etc/systemd/system/$unit.service
+            echo "    installed /etc/systemd/system/$unit.service"
+        done
+        systemctl daemon-reload
+        systemctl enable orr.service graphhopper.service snap-worker.service snap-platform.service
+        echo "    units enabled. Start them with:"
+        echo "      systemctl start orr graphhopper snap-worker snap-platform"
+        echo "    (orr/graphhopper only if those engines are installed at their usual paths)"
+    fi
+fi
+
+cat <<EOF
 
 ============================================================
 snap-platform setup complete.
 
+Project directory : $SCRIPT_DIR
+Virtualenv        : $SCRIPT_DIR/$VENV_DIR
+
 Next steps (run these manually as root):
 
 1. Create the Django superuser:
-       /root/snap-platform/venv/bin/python manage.py createsuperuser
+       $SCRIPT_DIR/$VENV_DIR/bin/python manage.py createsuperuser
 
-2. Install systemd units:
-       cp deploy/systemd/orr.service               /etc/systemd/system/orr.service
-       cp deploy/systemd/graphhopper.service       /etc/systemd/system/graphhopper.service
-       cp deploy/systemd/snap-platform.service     /etc/systemd/system/snap-platform.service
-       cp deploy/systemd/snap-worker.service       /etc/systemd/system/snap-worker.service
+2. Install systemd units — either re-run with the flag:
+       ./setup.sh --install-services
+   or copy them manually:
+       cp deploy/systemd/*.service /etc/systemd/system/
        systemctl daemon-reload
        systemctl enable --now orr graphhopper snap-worker snap-platform
 
@@ -73,6 +114,7 @@ Next steps (run these manually as root):
        systemctl reload caddy      # HTTPS is automatic
 
 4. Verify:
+       curl http://127.0.0.1:8000/api/
        curl http://127.0.0.1:8000/api/health
        open https://snap.nextstoplabs.org/admin/      # operations dashboard
        open https://snap.nextstoplabs.org/api/docs    # OpenAPI docs
@@ -81,7 +123,7 @@ Notes:
 - The web app binds to 127.0.0.1:8000 (Gunicorn); expose via the proxy only.
 - The import worker (snap-worker.service) handles PBF downloads + java
   imports so they survive web restarts. Queue imports from the admin.
-- If your ORR jar requires a different start command (e.g. not `server`),
+- If your ORR jar requires a different start command (e.g. not 'server'),
   adjust /etc/systemd/system/orr.service ExecStart accordingly.
 ============================================================
 EOF
