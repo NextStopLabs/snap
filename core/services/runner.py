@@ -507,7 +507,10 @@ def run_import_job(job_id: int):
         _update(job, status="CANCELLED", current_stage="Cancelled", pid=None, finished_at=timezone.now())
     except ImportFailure as exc:
         _log(job, f"FAILED: {exc}")
-        _cleanup_import_artifacts(job, engine, remove_staging=False)
+        # A download failure leaves a partial PBF: delete it to protect disk.
+        # An import-failure keeps the staging PBF (re-use without re-download).
+        remove_staging = job.status == "DOWNLOADING"
+        _cleanup_import_artifacts(job, engine, remove_staging=remove_staging)
         _update(
             job,
             status="FAILED",
