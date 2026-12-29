@@ -3,7 +3,7 @@
 PRESETS = {
     "england": {
         "label": "England (Geofabrik)",
-        "url": "https://download.geofabrik.de/europe/great-britain/england-latest.osm.pbf",
+        "url": "https://download.geofabrik.de/europe/united-kingdom/england-latest.osm.pbf",
         "approx_size_gb": 2,
     },
     "great_britain": {

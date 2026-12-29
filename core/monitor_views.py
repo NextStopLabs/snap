@@ -53,6 +53,24 @@ def trigger_import(request):
         messages.error(request, "Provide a valid preset or a custom http(s) URL.")
         return redirect("admin:index")
 
+    # Fail fast: probe the URL so obvious 404s never reach the worker.
+    import requests as _requests
+
+    try:
+        probe = _requests.head(
+            url, timeout=15, allow_redirects=True,
+            headers={"User-Agent": "snap-platform-importer/1.0"},
+        )
+        if probe.status_code == 404:
+            messages.error(
+                request,
+                f"Source URL returned 404 (after redirects: {probe.url}). "
+                f"Job NOT queued — check the URL and try again.",
+            )
+            return redirect("admin:index")
+    except _requests.RequestException:
+        pass  # network hiccup: let the worker retry/report properly
+
     job = ImportJob.objects.create(
         engine=engine,
         pbf_source_url=url,
