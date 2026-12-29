@@ -14,7 +14,7 @@ import shutil
 import signal
 import subprocess
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timezone as dt_timezone  # stdlib (django.utils shadows `timezone` below)
 
 import requests
 import yaml
@@ -57,7 +57,7 @@ def _log(job, line: str):
         return
     try:
         os.makedirs(os.path.dirname(job.log_file_path), exist_ok=True)
-        ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%SZ")
+        ts = datetime.now(dt_timezone.utc).strftime("%Y-%m-%d %H:%M:%SZ")
         with open(job.log_file_path, "a", encoding="utf-8") as fh:
             fh.write(f"[{ts}] {line}\n")
     except OSError:
