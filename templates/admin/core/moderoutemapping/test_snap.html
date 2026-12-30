@@ -1,0 +1,120 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <style>
+    .snap-test-settings td, .snap-test-settings th { padding: 4px 10px; font-size: 12px; }
+    .snap-test-settings { max-width: 560px; }
+    .snap-test-form textarea {
+      width: 100%; max-width: 480px; font-family: monospace; font-size: 13px;
+    }
+    .snap-test-form input[type="number"] { width: 90px; }
+    .snap-test-results pre {
+      background: #f8f8f8; border: 1px solid #ddd; padding: 10px;
+      max-height: 380px; overflow: auto; font-size: 12px;
+    }
+    .snap-test-results .good { color: #2e7d32; font-weight: 600; }
+    .snap-error, .snap-upstream-error { margin: 12px 0; padding: 10px; max-width: 640px; }
+    .snap-error { background: #fdd; border: 1px solid #d33; }
+    .snap-upstream-error { background: #ffe9c9; border: 1px solid #e6a23c; }
+  </style>
+{% endblock %}
+
+{% block breadcrumbs %}
+  <div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">Home</a>
+    &rsaquo; <a href="{% url 'admin:app_list' app_label %}">{{ opts.app_config.verbose_name }}</a>
+    &rsaquo; <a href="{% url 'admin:core_moderoutemapping_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+    &rsaquo; <a href="{% url 'admin:core_moderoutemapping_change' mapping.pk %}">{{ mapping }}</a>
+    &rsaquo; Quick Test Snap
+  </div>
+{% endblock %}
+
+{% block content %}
+  <h1>Quick Test Snap: {{ mapping }}</h1>
+
+  <h2>Saved settings (applied to every request)</h2>
+  <table class="snap-test-settings">
+    <tr><th>Engine</th><td>{{ saved_settings.engine }}</td></tr>
+    <tr><th>Profile</th><td>{{ saved_settings.profile }}</td></tr>
+    <tr><th>Endpoint</th><td>{{ saved_settings.endpoint_type }}</td></tr>
+    <tr><th>Default GPS accuracy</th><td>{{ saved_settings.default_gps_accuracy }} m</td></tr>
+    <tr><th>Transition beta</th><td>{{ saved_settings.transition_probability_beta }}</td></tr>
+    <tr><th>Max visited nodes</th><td>{{ saved_settings.max_visited_nodes }}</td></tr>
+    <tr><th>Allow request override</th><td>{{ saved_settings.allow_request_override|yesno:"yes,no" }}</td></tr>
+    <tr><th>Dynamic custom_model</th><td>{{ saved_settings.custom_model|yesno:"set,not set" }}</td></tr>
+  </table>
+
+  <h2>Test trace</h2>
+  <form method="post" class="snap-test-form">
+    {% csrf_token %}
+    <p>
+      <label>Coordinates — one <code>lat,lon</code> per line (2&ndash;5 points)<br>
+        <textarea name="coordinates" rows="6"
+                  placeholder="51.5074,-0.1278&#10;51.5081,-0.1265">{{ coordinates_text }}</textarea>
+      </label>
+    </p>
+    <p>
+      <label>GPS accuracy override (m) — leave as-is to use the saved value:
+        <input type="number" step="0.1" min="0.1" name="gps_accuracy"
+               value="{% if gps_accuracy_input %}{{ gps_accuracy_input }}{% else %}{{ mapping.default_gps_accuracy }}{% endif %}">
+      </label>
+    </p>
+    <p><button type="submit" class="default">Test Snap</button></p>
+  </form>
+
+  {% if error %}
+    <div class="snap-error">{{ error }}</div>
+  {% endif %}
+
+  {% if applied %}
+    <h2>Applied settings</h2>
+    <table class="snap-test-settings">
+      <tr><th>gps_accuracy</th><td>{{ applied.gps_accuracy }} m <small>({{ applied.gps_accuracy_source }})</small></td></tr>
+      <tr><th>beta</th><td>{{ applied.beta }} <small>(/match only)</small></td></tr>
+      <tr><th>max_visited_nodes</th><td>{{ applied.max_visited_nodes }}</td></tr>
+      <tr><th>endpoint_type</th><td>{{ applied.endpoint_type }}</td></tr>
+      <tr><th>profile</th><td>{{ applied.profile }}</td></tr>
+      <tr><th>custom_model</th><td>{{ applied.custom_model|yesno:"applied,none" }}</td></tr>
+    </table>
+  {% endif %}
+
+  {% if upstream_error %}
+    <h2>Upstream error</h2>
+    <div class="snap-upstream-error"><pre>{{ upstream_error }}</pre></div>
+  {% endif %}
+
+  {% if result %}
+    <h2 class="good">Snapped result</h2>
+    <div class="snap-test-results">
+      <table class="snap-test-settings">
+        <tr><th>Distance</th><td class="good">{{ result.distance_meters }} m</td></tr>
+        <tr><th>Time</th><td>{{ result.time_ms }} ms</td></tr>
+        <tr><th>Matched geometry</th>
+            <td>{{ result.matched_geometry.coordinates|length }} coordinate(s)</td></tr>
+      </table>
+
+      {% if result.snapped_points %}
+        <h3>Snapped points</h3>
+        <table class="snap-test-settings">
+          <thead>
+            <tr><th>#</th><th>Input</th><th>Snapped</th><th>Edge ID</th></tr>
+          </thead>
+          <tbody>
+            {% for p in result.snapped_points %}
+              <tr>
+                <td>{{ forloop.counter }}</td>
+                <td>{{ p.lat }}, {{ p.lon }}</td>
+                <td>{{ p.snapped_lat }}, {{ p.snapped_lon }}</td>
+                <td>{{ p.edge_id|default_if_none:"-" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% endif %}
+
+      <h3>Matched GeoJSON (polyline)</h3>
+      <pre>{{ geojson_pretty }}</pre>
+    </div>
+  {% endif %}
+{% endblock %}

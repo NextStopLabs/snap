@@ -10,8 +10,10 @@ Environment variables (all optional):
   SNAP_SECRET_KEY                    Django secret key
   SNAP_DEBUG                         "1" to enable DEBUG (default off)
   SNAP_ALLOWED_HOSTS                 comma separated hosts
+  SNAP_PUBLIC_ORIGINS                comma separated domains allowed to call
+                                     the API without an API key (defaults to
+                                     ALLOWED_HOSTS)
   SNAP_UPSTREAM_TIMEOUT              seconds to wait on upstream /match
-  SNAP_ANONYMOUS_RATE_LIMIT_PER_MIN  rate limit for unauthenticated calls
   SNAP_MIN_DISK_FREE_FACTOR          free-space multiple of PBF size required
   SNAP_LOG_TAIL_LINES                default log tail size in the UI
 """
@@ -128,9 +130,17 @@ CSRF_TRUSTED_ORIGINS = [
 # snap-platform specific settings
 # ---------------------------------------------------------------------------
 SNAP_UPSTREAM_TIMEOUT = int(os.environ.get("SNAP_UPSTREAM_TIMEOUT", "120"))
-SNAP_ANONYMOUS_RATE_LIMIT_PER_MIN = int(
-    os.environ.get("SNAP_ANONYMOUS_RATE_LIMIT_PER_MIN", "60")
-)
+
+# First-party domains: browser requests whose Origin/Referer matches one of
+# these may call the API without an API key. Defaults to ALLOWED_HOSTS.
+SNAP_PUBLIC_ORIGINS = [
+    h.strip().lower()
+    for h in os.environ.get(
+        "SNAP_PUBLIC_ORIGINS", ",".join(ALLOWED_HOSTS)
+    ).split(",")
+    if h.strip()
+]
+
 SNAP_MIN_DISK_FREE_FACTOR = float(os.environ.get("SNAP_MIN_DISK_FREE_FACTOR", "2.5"))
 SNAP_LOG_TAIL_LINES = int(os.environ.get("SNAP_LOG_TAIL_LINES", "50"))
 # Fallback free-space requirement (GB) when the remote server does not expose

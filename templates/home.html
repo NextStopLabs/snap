@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="refresh" content="30">
+  <title>snap status</title>
+  <style>
+    :root {
+      --ok: #1a7f37; --bad: #c0392b; --muted: #6b7280;
+      --fg: #1c1e21; --bg: #fbfbfa; --hairline: #e4e4df;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --ok: #7cd992; --bad: #ff7b72; --muted: #9a9faa;
+        --fg: #e6e6e3; --bg: #15171a; --hairline: #2a2d31;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--fg);
+      font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+            Helvetica, Arial, sans-serif;
+    }
+    main { max-width: 640px; margin: 0 auto; padding: 48px 24px 32px; }
+    header {
+      display: flex; justify-content: space-between; align-items: baseline;
+      margin-bottom: 28px;
+    }
+    h1 { font-size: 20px; margin: 0; }
+    nav a { color: var(--muted); margin-left: 16px; font-size: 13px; text-decoration: none; }
+    nav a:hover { color: var(--fg); }
+    .summary { font-size: 15px; font-weight: 600; margin: 0 0 20px; }
+    .summary.ok { color: var(--ok); }
+    .summary.bad { color: var(--bad); }
+    .summary.unknown { color: var(--muted); }
+    ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--hairline); }
+    li {
+      display: flex; align-items: center; gap: 12px;
+      padding: 14px 0; border-bottom: 1px solid var(--hairline); font-size: 14px;
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--muted); }
+    .dot.ok { background: var(--ok); }
+    .dot.bad { background: var(--bad); }
+    .name { font-weight: 600; }
+    .state {
+      margin-left: auto; font-size: 11px; font-weight: 600;
+      letter-spacing: .4px; text-transform: uppercase; color: var(--muted);
+    }
+    .state.ok { color: var(--ok); }
+    .state.bad { color: var(--bad); }
+    footer { margin-top: 24px; font-size: 12px; color: var(--muted); }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>snap</h1>
+    <nav>
+      <a href="/api/docs">api docs</a>
+      <a href="/api/health">health json</a>
+    </nav>
+  </header>
+
+  <p class="summary {{ tone }}">{{ summary }}</p>
+
+  <ul>
+    {% for m in modes %}
+    <li>
+      <span class="dot {% if m.ok %}ok{% else %}bad{% endif %}"></span>
+      <span class="name">{{ m.name|capfirst }}</span>
+      <span class="state {% if m.ok %}ok{% else %}bad{% endif %}">{{ m.state_label }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+
+  <footer>auto-refreshes every 30 s · {{ ts }} UTC</footer>
+</main>
+</body>
+</html>

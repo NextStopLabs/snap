@@ -138,7 +138,7 @@ class Command(BaseCommand):
                     shutil.copy(tpl, config_path)
                     self.stdout.write(self.style.SUCCESS(f"  wrote template config -> {config_path}"))
                     self.stdout.write(self.style.WARNING(
-                        "  NOTE: template config written — review profiles/encoded values!"))
+                        "  NOTE: template config written; review profiles/encoded values!"))
             except CommandError as exc:
                 errors.append(f"{slug}: {exc}")
                 self.stdout.write(self.style.ERROR(f"  FAILED: {exc}"))
@@ -158,7 +158,7 @@ class Command(BaseCommand):
             self.stdout.write(f"==> Java: {first}")
         except (OSError, subprocess.TimeoutExpired):
             self.stdout.write(self.style.WARNING(
-                "Java not found — engines need it to run:  "
+                "Java not found; engines need it to run:  "
                 "apt install -y openjdk-21-jre-headless"))
 
     def _download_gh_jar(self, jar_path):
@@ -184,7 +184,7 @@ class Command(BaseCommand):
         mvn = shutil.which("mvn")
         if not git or not mvn:
             self.stdout.write(self.style.WARNING(
-                "  git/maven not available — cannot build ORR from source "
+                "  git/maven not available; cannot build ORR from source "
                 "(apt install -y git maven openjdk-21-jdk-headless)"))
             return False
         src = os.path.join(engine_dir, "src")

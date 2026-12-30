@@ -12,8 +12,9 @@ from ninja import NinjaAPI
 from ninja.errors import HttpError
 
 from api.auth import authorize_request
-from api.client import normalize_response, upstream_match
-from api.gpx import build_gpx
+from api.client import normalize_response, perform_snap
+from api.gpx import build_gpx, parse_gpx_points
+from api.mapping_cache import get_active_mapping
 from api.schemas import SnapRequest
 from core.health import check_engine_health
 from core.models import ModeRouteMapping
@@ -30,11 +31,10 @@ api = NinjaAPI(
 
 
 def _resolve_mode(mode: str) -> ModeRouteMapping:
+    """Resolve the active mapping for `mode` via the 10s local-memory cache
+    (invalidated immediately by core.apps on every Admin save)."""
     try:
-        mapping = (
-            ModeRouteMapping.objects.select_related("engine")
-            .get(mode=mode, is_active=True)
-        )
+        mapping = get_active_mapping(mode)
     except ModeRouteMapping.DoesNotExist:
         raise HttpError(404, f"Unknown or inactive mode: '{mode}'. See GET /api/modes.")
     if not mapping.engine.is_active:
@@ -97,8 +97,13 @@ def snap(request, mode: str, debug: bool = False, gps_accuracy: Optional[float] 
 
     Accepts either:
       - application/json: {"points": [{"lat":..,"lon":..,"timestamp":..}],
-                           "gps_accuracy": 20, "profile_override": null}
+                           "gps_accuracy": null, "profile_override": null}
       - application/gpx+xml: a raw GPX 1.1 document
+    Omitted gps_accuracy falls back to the per-mode default_gps_accuracy
+    stored in Django Admin; an explicit value is honored only when the mode
+    allows request overrides (allow_request_override). The mapping's
+    endpoint_type decides whether the upstream engine is called via /match
+    (HMM map matching) or /route (point-to-point routing).
     Add ?debug=true to include the raw upstream engine response.
     """
     authorize_request(request)
@@ -107,10 +112,10 @@ def snap(request, mode: str, debug: bool = False, gps_accuracy: Optional[float] 
 
     body = request.body or b""
     ctype = (request.content_type or "").lower()
-    input_points = None
+    points = None
     gpx_xml = None
-    accuracy = gps_accuracy
-    profile = mapping.engine_profile
+    requested_accuracy = gps_accuracy
+    profile_override = None
 
     if "json" in ctype:
         try:
@@ -126,39 +131,52 @@ def snap(request, mode: str, debug: bool = False, gps_accuracy: Optional[float] 
         for point in parsed.points:
             if not (-90 <= point.lat <= 90) or not (-180 <= point.lon <= 180):
                 raise HttpError(400, f"Point out of range: lat={point.lat}, lon={point.lon}")
-        override = _validate_profile(engine, parsed.profile_override) or (
+        profile_override = _validate_profile(engine, parsed.profile_override) or (
             _validate_profile(engine, request.GET.get("profile_override"))
         )
-        if override:
-            profile = override
-        accuracy = accuracy if accuracy is not None else parsed.gps_accuracy
-        input_points = [p.model_dump() for p in parsed.points]
-        gpx_xml = build_gpx(input_points)
+        requested_accuracy = (
+            gps_accuracy if gps_accuracy is not None else parsed.gps_accuracy
+        )
+        points = [p.model_dump() for p in parsed.points]
+        gpx_xml = build_gpx(points)
     elif "gpx" in ctype or "xml" in ctype or body[:5].lstrip().startswith(b"<"):
         gpx_xml = body.decode("utf-8", errors="replace")
         if not gpx_xml.strip():
             raise HttpError(400, "Empty GPX body.")
-        if accuracy is None:
-            accuracy = 20.0
-        override = _validate_profile(engine, request.GET.get("profile_override"))
-        if override:
-            profile = override
+        points = parse_gpx_points(gpx_xml)
+        profile_override = _validate_profile(engine, request.GET.get("profile_override"))
     else:
         raise HttpError(
             415,
             "Send either application/json or application/gpx+xml.",
         )
 
-    status, data = upstream_match(engine, profile, gpx_xml, accuracy)
+    if requested_accuracy is not None and requested_accuracy <= 0:
+        raise HttpError(400, "gps_accuracy must be > 0.")
+
+    try:
+        status, data, applied = perform_snap(
+            mapping,
+            points,
+            gpx_xml=gpx_xml,
+            requested_accuracy=requested_accuracy,
+            profile_override=profile_override,
+        )
+    except ValueError as exc:
+        raise HttpError(400, str(exc))
+
     if status == 0:
         raise HttpError(502, str(data))
     if status != 200:
         detail = json.dumps(data)[:500] if isinstance(data, dict) else str(data)[:500]
-        raise HttpError(502, f"Upstream {engine.name} /match returned {status}: {detail}")
+        upstream = "/route" if applied["endpoint_type"] == "route" else "/match"
+        raise HttpError(502, f"Upstream {engine.name} {upstream} returned {status}: {detail}")
 
     result = normalize_response(
-        mode, engine, profile, data, gpx_xml=gpx_xml, gps_accuracy=accuracy
+        mode, engine, applied["profile"], data, gpx_xml=gpx_xml,
+        gps_accuracy=applied["gps_accuracy"],
     )
+    result["applied_settings"] = applied
     if debug:
         result["raw_engine_response"] = data
     return result

@@ -1,6 +1,6 @@
 {% load static %}
 <div class="snap-dashboard-header">
-  <span>Live status — refreshed {{ ts }} (auto every 2s)</span>
+  <span>Live status · refreshed {{ ts }} (auto every 2s)</span>
 </div>
 
 <div class="snap-cards">
@@ -30,7 +30,7 @@
       </table>
     </div>
   {% empty %}
-    <div class="snap-card">No routing engines configured — run <code>manage.py install_engines</code> then <code>manage.py seed_engines</code>.</div>
+    <div class="snap-card">No routing engines configured. Run <code>manage.py install_engines</code> then <code>manage.py seed_engines</code>.</div>
   {% endfor %}
 
   <div class="snap-card snap-card-disk">
@@ -49,9 +49,9 @@
 {% for job in active_jobs %}
   <div class="snap-job snap-job-{{ job.status|lower }}">
     <div class="snap-job-head">
-      <strong>#{{ job.id }}</strong> {{ job.engine_name }} —
+      <strong>#{{ job.id }}</strong> {{ job.engine_name }} ·
       <span class="snap-pill">{{ job.status }}</span>
-      — {{ job.current_stage }}
+      · {{ job.current_stage }}
       {% if job.cancel_requested %}<span class="snap-bad">(cancellation requested)</span>{% endif %}
     </div>
     <div class="snap-progress">
@@ -78,7 +78,7 @@
   <h3>Queued</h3>
   <ul>
     {% for job in pending_jobs %}
-      <li>#{{ job.id }} {{ job.engine_name }} — {{ job.pbf_source_url }}</li>
+      <li>#{{ job.id }} {{ job.engine_name }} · {{ job.pbf_source_url }}</li>
     {% endfor %}
   </ul>
 {% endif %}

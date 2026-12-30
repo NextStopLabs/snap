@@ -15,12 +15,17 @@ def _configure_sqlite(sender, connection, **kwargs):
         cursor.execute("PRAGMA foreign_keys=ON;")
 
 
-def _invalidate_api_key_cache(sender, instance, **kwargs):
-    # import lazily to avoid circular imports (api.auth imports core.models)
-    try:
-        from api.auth import _invalidate_key_cache
+def _invalidate_mode_cache(sender, instance, **kwargs):
+    """ModeRouteMapping saves/deletes must apply to /api/snap instantly.
 
-        _invalidate_key_cache()
+    RoutingEngine changes (is_active, ports, profiles) also affect cached
+    mappings, so engine saves invalidate every mode key (instance has no
+    `mode` attribute -> full invalidation).
+    """
+    try:
+        from api.mapping_cache import invalidate_mode_cache
+
+        invalidate_mode_cache(getattr(instance, "mode", None))
     except Exception:
         pass
 
@@ -33,8 +38,20 @@ class CoreConfig(AppConfig):
     def ready(self):
         connection_created.connect(_configure_sqlite, dispatch_uid="snap-sqlite-pragmas")
         post_save.connect(
-            _invalidate_api_key_cache, sender="core.ApiKey", dispatch_uid="snap-key-save"
+            _invalidate_mode_cache,
+            sender="core.ModeRouteMapping",
+            dispatch_uid="snap-mode-mapping-save",
         )
         post_delete.connect(
-            _invalidate_api_key_cache, sender="core.ApiKey", dispatch_uid="snap-key-delete"
+            _invalidate_mode_cache,
+            sender="core.ModeRouteMapping",
+            dispatch_uid="snap-mode-mapping-delete",
+        )
+        post_save.connect(
+            _invalidate_mode_cache, sender="core.RoutingEngine", dispatch_uid="snap-engine-save"
+        )
+        post_delete.connect(
+            _invalidate_mode_cache,
+            sender="core.RoutingEngine",
+            dispatch_uid="snap-engine-delete",
         )

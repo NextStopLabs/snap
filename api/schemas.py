@@ -12,7 +12,8 @@ class SnapPoint(Schema):
 
 class SnapRequest(Schema):
     points: List[SnapPoint]
-    gps_accuracy: float = 20.0
+    # None = use the per-mode default_gps_accuracy stored in Django Admin
+    gps_accuracy: Optional[float] = None
     profile_override: Optional[str] = None
 
 

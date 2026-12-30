@@ -65,7 +65,7 @@ def trigger_import(request):
             messages.error(
                 request,
                 f"Source URL returned 404 (after redirects: {probe.url}). "
-                f"Job NOT queued — check the URL and try again.",
+                f"Job NOT queued: check the URL and try again.",
             )
             return redirect("admin:index")
     except _requests.RequestException:

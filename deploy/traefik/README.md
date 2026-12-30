@@ -41,7 +41,7 @@ http:
 3. **Django must trust the proxy.** `snap_platform/settings.py` already sets
    `SECURE_PROXY_SSL_HEADER` and `CSRF_TRUSTED_ORIGINS` (default
    `https://snap.nextstoplabs.org`). If you use additional domains, override
-   via `.env` in the project root — both systemd units load it
+   via `.env` in the project root; both systemd units load it
    (`EnvironmentFile=-...`):
 
    ```
