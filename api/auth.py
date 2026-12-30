@@ -1,8 +1,9 @@
 """API key auth + rate limiting for /api/snap/... .
 
 Rules:
-  - Browser requests from a first-party domain (Origin/Referer host in
-    SNAP_PUBLIC_ORIGINS) are allowed without a key.
+  - Browser requests from a first-party context are allowed without a key:
+    `Sec-Fetch-Site: same-origin`, or an Origin/Referer host in
+    SNAP_PUBLIC_ORIGINS / Admin "Authorized domains".
   - Every other request must present `X-API-Key: <key>` (or
     `Authorization: Bearer <key>`) matching an active ApiKey in the DB.
   - Per-key rate limits are configurable in Django Admin.
@@ -33,6 +34,12 @@ def _request_domain(request) -> str:
 
 
 def _trusted_origin(request) -> bool:
+    # Strongest signal: every modern browser asserts Sec-Fetch-Site on
+    # fetch/form-triggered requests, including same-origin POSTs that lack
+    # an Origin header (Firefox) or a Referer (no-referrer policy).
+    if request.headers.get("Sec-Fetch-Site") == "same-origin":
+        return True
+
     from django.conf import settings
 
     host = _request_domain(request)

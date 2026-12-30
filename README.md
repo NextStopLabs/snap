@@ -150,8 +150,9 @@ Add `?debug=true` to include `raw_engine_response`.
 
 - Every request to `/api/snap/{mode}` and `/api/modes` requires an API key:
   `X-API-Key: <key>` (or `Authorization: Bearer <key>`), **unless** the
-  request comes from an authorized domain — browsers send `Origin`/`Referer`
-  for those, and matching hosts are allowed keyless. Authorized domains come
+  request comes from an authorized first-party context — browsers send
+  `Sec-Fetch-Site: same-origin`, or an `Origin`/`Referer` host matching an
+  authorized domain. Authorized domains come
   from Django Admin → Authorized domains and the `SNAP_PUBLIC_ORIGINS` env
   var (comma separated, defaults to `ALLOWED_HOSTS`); both allowlists apply.
   Unauthenticated calls from elsewhere get `401`; unknown/inactive keys get
